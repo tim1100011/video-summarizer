@@ -1,0 +1,33 @@
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+*.egg-info/
+dist/
+build/
+.env
+outputs/*
+!outputs/.gitkeep
+obsidian-vault/*
+!obsidian-vault/.gitkeep
+
+# frontend (added in phase 2)
+node_modules/
+.next/
+coverage/
+playwright-report/
+test-results/
+
+# editor/OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# ai tools
+CLAUDE.md
+.claude/

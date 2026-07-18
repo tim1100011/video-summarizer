@@ -13,10 +13,10 @@ The project has two independent entry points:
 | **Web app** | A FastAPI + background-worker service (auth, job tracking, history, configurable prompts/settings, Obsidian export) plus a Next.js frontend. All new feature work happens here. | [`backend/`](backend/), [`frontend/`](frontend/) |
 
 > **Status:** both the backend and frontend are functional and tested. The frontend
-> currently covers YouTube-URL submission, the summaries list/detail views (with
-> Obsidian export and zip download), and settings/prompts — file upload and
-> screen-recording *submission UI* are the two pieces still to come (their backend
-> endpoints already work; see [Roadmap](#roadmap) in `CLAUDE.md`).
+> covers YouTube-URL and file-upload submission, the summaries list/detail views (with
+> Obsidian export and zip download), and settings/prompts — a screen-recording
+> *capture UI* is the one piece still to come (its backend endpoint already works;
+> see [Roadmap](#roadmap) in `CLAUDE.md`).
 
 ---
 

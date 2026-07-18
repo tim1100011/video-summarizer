@@ -12,11 +12,10 @@ The project has two independent entry points:
 | **Console script** | A single-file CLI: paste a URL, get a `.md` file in `./outputs/`. No database, no auth, no server. | [`main.py`](main.py) |
 | **Web app** | A FastAPI + background-worker service (auth, job tracking, history, configurable prompts/settings, Obsidian export) plus a Next.js frontend. All new feature work happens here. | [`backend/`](backend/), [`frontend/`](frontend/) |
 
-> **Status:** both the backend and frontend are functional and tested. The frontend
-> covers YouTube-URL and file-upload submission, the summaries list/detail views (with
-> Obsidian export and zip download), and settings/prompts — a screen-recording
-> *capture UI* is the one piece still to come (its backend endpoint already works;
-> see [Roadmap](#roadmap) in `CLAUDE.md`).
+> **Status:** all four planned phases are complete — YouTube-URL, file-upload, and
+> screen-recording submission, the summaries list/detail views (with Obsidian export
+> and zip download), and settings/prompts are all covered by the frontend. See
+> [Roadmap](#roadmap) in `CLAUDE.md` for the phase history.
 
 ---
 
@@ -106,9 +105,10 @@ through same-origin `/api/*` requests:
 
 ```
 frontend/src/
-├── app/            login/, summaries/[id]/, settings/ pages + the dashboard at /
-├── components/     shadcn/ui primitives (components/ui/) + app components (nav, job status)
+├── app/            login/, record/, summaries/[id]/, settings/ pages + the dashboard at /
+├── components/     shadcn/ui primitives (components/ui/) + app components (nav, job status, recording preview)
 ├── hooks/          use-job.ts — polls GET /api/jobs/{id} every 2s until it's terminal
+│                   use-screen-recording.ts — getDisplayMedia + getUserMedia + MediaRecorder
 ├── lib/            api.ts (typed fetch client), types.ts (mirrors the backend Pydantic schemas)
 └── proxy.ts         redirects unauthenticated requests to /login (Next.js 16 renamed
                      `middleware.ts` → `proxy.ts`)
@@ -128,9 +128,14 @@ Key ideas:
   `/login` if not — it's a UX convenience, not the security boundary. Real auth is enforced
   by the backend's `require_auth` dependency on every API call.
 - **Data fetching** is TanStack Query throughout; `hooks/use-job.ts` is the one bit of
-  polling logic (job status), reused by the dashboard's post-submission card.
+  polling logic (job status), reused by the dashboard's post-submission card and `/record`.
 - Component library is Base UI under the hood (this version of `shadcn/ui` moved off Radix),
   so patterns like the delete-confirmation dialog use a `render` prop instead of `asChild`.
+- **`/record`** captures the screen (+ system audio, browser/OS-dependent) via
+  `getDisplayMedia`, mixes in the microphone via `getUserMedia` and the Web Audio API
+  (`AudioContext.createMediaStreamDestination`), and records the result with `MediaRecorder`.
+  On stop, the resulting blob is uploaded to `POST /api/summaries/recording` — the same
+  handler as file uploads, since the backend only cares about the extracted audio.
 
 ---
 
@@ -314,9 +319,14 @@ Frontend test layout:
 
 - **`tests/unit/`** — component/hook tests with Vitest + React Testing Library. `next/navigation`
   and `@/lib/api` are mocked per-test; `tests/unit/test-utils.tsx` wraps components in a
-  `QueryClientProvider` for tests that use TanStack Query.
+  `QueryClientProvider` for tests that use TanStack Query. `use-screen-recording.test.ts` fakes
+  `navigator.mediaDevices`, `MediaStream`, `AudioContext`, and `MediaRecorder` entirely (jsdom
+  has none of them) to test the recording hook's state machine without a real browser.
 - **`tests/e2e/`** — Playwright, driving a real browser against `next dev` with every
   `/api/*` call intercepted and fulfilled via `page.route()` (fixture data, no live backend).
+  There's no e2e test for `/record`: real screen/microphone capture isn't available in a
+  headless CI runner, so that flow is covered by the unit tests above plus manual verification
+  (`docker compose up`, then actually record a short clip in a browser).
 
 CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs both the `backend` and
 `frontend` jobs — lint, type check, and the full test suite for each (backend against real

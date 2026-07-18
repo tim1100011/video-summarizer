@@ -10,12 +10,13 @@ The project has two independent entry points:
 | | What it is | Where |
 |---|---|---|
 | **Console script** | A single-file CLI: paste a URL, get a `.md` file in `./outputs/`. No database, no auth, no server. | [`main.py`](main.py) |
-| **Web app** | A FastAPI + background-worker service with auth, job tracking, history, configurable prompts/settings, and Obsidian export. All new feature work happens here. | [`backend/`](backend/) |
+| **Web app** | A FastAPI + background-worker service (auth, job tracking, history, configurable prompts/settings, Obsidian export) plus a Next.js frontend. All new feature work happens here. | [`backend/`](backend/), [`frontend/`](frontend/) |
 
-> **Status:** the web app's backend is functional and tested; the companion Next.js
-> frontend has not landed yet (the `frontend` CI job is present but disabled). Until
-> then, drive the backend via its REST API (see [API overview](#api-overview)) or
-> interactive docs at `/docs`.
+> **Status:** both the backend and frontend are functional and tested. The frontend
+> currently covers YouTube-URL submission, the summaries list/detail views (with
+> Obsidian export and zip download), and settings/prompts — file upload and
+> screen-recording *submission UI* are the two pieces still to come (their backend
+> endpoints already work; see [Roadmap](#roadmap) in `CLAUDE.md`).
 
 ---
 
@@ -98,6 +99,39 @@ Key ideas:
   the chunk/final summarization prompts can all be changed through the API without a
   redeploy.
 
+### Frontend (`frontend/`)
+
+Next.js (App Router, TypeScript) + Tailwind + shadcn/ui, talking to the backend entirely
+through same-origin `/api/*` requests:
+
+```
+frontend/src/
+├── app/            login/, summaries/[id]/, settings/ pages + the dashboard at /
+├── components/     shadcn/ui primitives (components/ui/) + app components (nav, job status)
+├── hooks/          use-job.ts — polls GET /api/jobs/{id} every 2s until it's terminal
+├── lib/            api.ts (typed fetch client), types.ts (mirrors the backend Pydantic schemas)
+└── proxy.ts         redirects unauthenticated requests to /login (Next.js 16 renamed
+                     `middleware.ts` → `proxy.ts`)
+```
+
+Key ideas:
+
+- **No CORS, no cross-origin cookies**: a catch-all route handler
+  (`app/api/[...path]/route.ts`) forwards every `/api/*` request to the backend
+  (`BACKEND_INTERNAL_URL`, e.g. `http://backend:8000` in Docker), read from `process.env` on
+  each request — not a build-time `next.config.ts` `rewrites()`, whose destination gets frozen
+  into the standalone build at `npm run build` time and ignores the container's runtime env
+  var. The browser only ever talks to its own origin, so the backend's `Set-Cookie` session
+  header (forwarded explicitly via `Headers.getSetCookie()`) passes straight through and no
+  CORS configuration is needed client-side.
+- **`proxy.ts`** only checks whether the session cookie is *present* and redirects to
+  `/login` if not — it's a UX convenience, not the security boundary. Real auth is enforced
+  by the backend's `require_auth` dependency on every API call.
+- **Data fetching** is TanStack Query throughout; `hooks/use-job.ts` is the one bit of
+  polling logic (job status), reused by the dashboard's post-submission card.
+- Component library is Base UI under the hood (this version of `shadcn/ui` moved off Radix),
+  so patterns like the delete-confirmation dialog use a `render` prop instead of `asChild`.
+
 ---
 
 ## Quick start
@@ -122,7 +156,7 @@ Adjust `LM_STUDIO_URL`, `MODEL_NAME`, `CHUNK_SIZE`, etc. at the top of [`main.py
 
 ### Option B — full web app (Docker Compose)
 
-Brings up Postgres, Redis, the API, and the background worker together.
+Brings up Postgres, Redis, the API, the background worker, and the frontend together.
 
 ```bash
 cp .env.example .env
@@ -130,12 +164,13 @@ cp .env.example .env
 docker-compose up --build
 ```
 
-- API: `http://localhost:8000` (interactive docs at `/docs`)
+- App: `http://localhost:3000` — log in with `ADMIN_PASSWORD`
+- API directly: `http://localhost:8000` (interactive docs at `/docs`)
 - Transcripts/summaries are written to `./outputs` on the host (bind-mounted)
 - Obsidian export target is `./obsidian-vault` on the host (bind-mounted)
 - By default the app talks to an LLM server on the **host** machine — point
-  `llm_base_url` (via the `/api/settings` endpoint) at wherever your OpenAI-compatible
-  server is reachable from inside the containers.
+  `llm_base_url` (via Settings in the UI, or the `/api/settings` endpoint) at wherever
+  your OpenAI-compatible server is reachable from inside the containers.
 
 ### Option C — backend without Docker
 
@@ -156,6 +191,21 @@ uvicorn app.main:app --reload
 python -m app.worker.entrypoint
 ```
 
+### Option D — frontend without Docker
+
+Requires the backend running somewhere reachable (Option C, or the `backend`+`worker`
+Docker Compose services on their own).
+
+```bash
+cd frontend
+npm install
+BACKEND_INTERNAL_URL=http://localhost:8000 npm run dev
+```
+
+Open `http://localhost:3000`. `app/api/[...path]/route.ts` proxies `/api/*` to
+`BACKEND_INTERNAL_URL` (defaults to `http://localhost:8000` if unset), so no CORS setup is
+needed.
+
 ---
 
 ## Configuration
@@ -171,6 +221,8 @@ Environment variables (see [`.env.example`](.env.example) and
 | `WHISPER_MODEL_SIZE` | `base` | faster-whisper model size for transcribing uploads/recordings: `tiny`, `base`, `small`, `medium`, `large-v3`. |
 | `DATABASE_URL` | postgres in docker-compose | SQLAlchemy connection string. |
 | `REDIS_URL` | redis in docker-compose | Used by the RQ job queue. |
+| `BACKEND_INTERNAL_URL` (frontend) | `http://localhost:8000` | Where `app/api/[...path]/route.ts` proxies `/api/*` requests to, read fresh on every request. Set to `http://backend:8000` in Docker Compose. |
+| `SESSION_COOKIE_NAME` (frontend) | `vs_session` | Must match the backend's `session_cookie_name` — `proxy.ts` checks for this cookie to redirect unauthenticated users to `/login`. |
 
 LLM connection (base URL, API key, model name, temperature, max tokens), transcript
 chunking, preferred caption languages, and the summarization prompts are **not** env
@@ -236,9 +288,40 @@ Test layout:
 - **`tests/api/conftest.py`** also has a separate `auth_client` / `sqlite_session_factory`
   fixture pair for exercising the real login/session flow against an in-memory SQLite DB.
 
-CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs lint, type check, and the
-full test suite (with `JOB_QUEUE_MODE=sync` against real Postgres/Redis service containers)
-on every push and pull request.
+Frontend commands run from `frontend/`:
+
+```bash
+# Lint
+npm run lint
+
+# Type check
+npx tsc --noEmit
+
+# Unit/component tests (Vitest + React Testing Library)
+npm run test
+npm run test:watch
+
+# Production build sanity check
+npm run build
+
+# End-to-end (Playwright); backend is mocked at the network boundary via
+# page.route(), so no real backend/DB/LLM is needed
+npx playwright install --with-deps chromium   # first time only
+npm run test:e2e
+```
+
+Frontend test layout:
+
+- **`tests/unit/`** — component/hook tests with Vitest + React Testing Library. `next/navigation`
+  and `@/lib/api` are mocked per-test; `tests/unit/test-utils.tsx` wraps components in a
+  `QueryClientProvider` for tests that use TanStack Query.
+- **`tests/e2e/`** — Playwright, driving a real browser against `next dev` with every
+  `/api/*` call intercepted and fulfilled via `page.route()` (fixture data, no live backend).
+
+CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs both the `backend` and
+`frontend` jobs — lint, type check, and the full test suite for each (backend against real
+Postgres/Redis service containers with `JOB_QUEUE_MODE=sync`; frontend's e2e job against a
+mocked backend) — on every push and pull request.
 
 ---
 
@@ -248,10 +331,12 @@ on every push and pull request.
   (runs `alembic upgrade head` then `uvicorn`) and `worker` (runs
   `python -m app.worker.entrypoint`) targets. `docker-compose.yml` builds both from the
   same context with different `target:` values.
-- **`.github/workflows/publish.yml`** builds and pushes both images to
-  `ghcr.io/<owner>/video-summarizer-backend` and `ghcr.io/<owner>/video-summarizer-worker`
-  on pushes to `main` (after CI succeeds) and on `v*.*.*` tags, tagged by branch, commit
-  SHA, and semver.
+- **`frontend/Dockerfile`** is a multi-stage build (`deps` → `builder` → `runner`) producing
+  a minimal image around Next.js's `output: "standalone"` build (`node server.js`, not
+  `next start` — standalone and `next start` are mutually exclusive).
+- **`.github/workflows/publish.yml`** builds and pushes all three images —
+  `ghcr.io/<owner>/video-summarizer-backend`, `-worker`, and `-frontend` — on pushes to
+  `main` (after CI succeeds) and on `v*.*.*` tags, tagged by branch, commit SHA, and semver.
 - For a self-hosted deployment: provide Postgres and Redis (or set `JOB_QUEUE_MODE=sync`
   to drop Redis and run jobs inline — fine for low-traffic personal use, not recommended
   once you have concurrent uploads), set `ADMIN_PASSWORD` and `SESSION_SECRET_KEY`, mount

@@ -3,6 +3,29 @@ def test_read_settings_returns_defaults(client):
     assert resp.status_code == 200
     body = resp.json()
     assert body["llm_model_name"] == "qwen3.5-9b"
+    assert body["youtube_proxy_type"] == "none"
+
+
+def test_update_settings_persists_youtube_proxy_config(client):
+    current = client.get("/api/settings").json()
+    current["youtube_proxy_type"] = "webshare"
+    current["webshare_proxy_username"] = "wsuser"
+    current["webshare_proxy_password"] = "wspass"
+
+    resp = client.put("/api/settings", json=current)
+    assert resp.status_code == 200
+    assert resp.json()["youtube_proxy_type"] == "webshare"
+
+    refetched = client.get("/api/settings").json()
+    assert refetched["webshare_proxy_username"] == "wsuser"
+
+
+def test_update_settings_rejects_invalid_proxy_type(client):
+    current = client.get("/api/settings").json()
+    current["youtube_proxy_type"] = "not-a-real-type"
+
+    resp = client.put("/api/settings", json=current)
+    assert resp.status_code == 422
 
 
 def test_update_settings_persists_changes(client):

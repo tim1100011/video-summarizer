@@ -132,7 +132,7 @@ class FakeYoutubeTranscriptFetcher:
     def __init__(self, text: str = "this is a fake transcript") -> None:
         self.text = text
 
-    def fetch(self, video_id: str, languages: list[str]) -> str:
+    def fetch(self, video_id: str, languages: list[str], settings: AppSettings) -> str:
         return self.text
 
 

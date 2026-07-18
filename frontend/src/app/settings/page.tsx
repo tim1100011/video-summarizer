@@ -10,6 +10,7 @@ import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { api, ApiError } from "@/lib/api";
 import type { AppSettings } from "@/lib/types";
@@ -21,11 +22,15 @@ export default function SettingsPage() {
       <Tabs defaultValue="connection">
         <TabsList>
           <TabsTrigger value="connection">LLM &amp; Chunking</TabsTrigger>
+          <TabsTrigger value="proxy">YouTube Proxy</TabsTrigger>
           <TabsTrigger value="prompts">Prompts</TabsTrigger>
           <TabsTrigger value="export">Obsidian &amp; Export</TabsTrigger>
         </TabsList>
         <TabsContent value="connection">
           <ConnectionSettings />
+        </TabsContent>
+        <TabsContent value="proxy">
+          <ProxySettings />
         </TabsContent>
         <TabsContent value="prompts">
           <PromptsSettings />
@@ -169,6 +174,89 @@ function ConnectionSettings() {
             onCheckedChange={(checked) => setForm({ ...form, disable_thinking: checked })}
           />
         </div>
+      </CardContent>
+      <CardFooter>
+        <Button onClick={() => mutation.mutate(form)} disabled={mutation.isPending}>
+          {mutation.isPending ? "Saving..." : "Save"}
+        </Button>
+      </CardFooter>
+    </Card>
+  );
+}
+
+function ProxySettings() {
+  const { form, setForm, isLoading, mutation } = useSettingsForm();
+
+  if (isLoading || !form) return <Skeleton className="h-96 w-full" />;
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>YouTube proxy</CardTitle>
+        <CardDescription>
+          YouTube can block transcript requests coming from a server/container&apos;s IP or network stack, even
+          when the same request works fine from a plain script. Routing through a proxy is the most reliable fix.
+          If you don&apos;t have this issue, leave this set to &quot;None&quot;.
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        <div className="space-y-2">
+          <Label htmlFor="youtube_proxy_type">Proxy type</Label>
+          <Select
+            value={form.youtube_proxy_type}
+            onValueChange={(value) =>
+              setForm({ ...form, youtube_proxy_type: value as AppSettings["youtube_proxy_type"] })
+            }
+          >
+            <SelectTrigger id="youtube_proxy_type" className="w-full sm:w-64">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="none">None</SelectItem>
+              <SelectItem value="webshare">Webshare (recommended)</SelectItem>
+              <SelectItem value="generic">Generic HTTP/HTTPS proxy</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+
+        {form.youtube_proxy_type === "webshare" && (
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="space-y-2">
+              <Label htmlFor="webshare_proxy_username">Webshare username</Label>
+              <Input
+                id="webshare_proxy_username"
+                value={form.webshare_proxy_username ?? ""}
+                onChange={(e) => setForm({ ...form, webshare_proxy_username: e.target.value || null })}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="webshare_proxy_password">Webshare password</Label>
+              <Input
+                id="webshare_proxy_password"
+                type="password"
+                value={form.webshare_proxy_password ?? ""}
+                onChange={(e) => setForm({ ...form, webshare_proxy_password: e.target.value || null })}
+              />
+            </div>
+            <p className="text-xs text-muted-foreground sm:col-span-2">
+              From your Webshare &quot;Proxy&quot; dashboard. Uses youtube-transcript-api&apos;s built-in Webshare
+              integration, which automatically rotates IPs and retries on blocks.
+            </p>
+          </div>
+        )}
+
+        {form.youtube_proxy_type === "generic" && (
+          <div className="space-y-2">
+            <Label htmlFor="youtube_proxy_url">Proxy URL</Label>
+            <Input
+              id="youtube_proxy_url"
+              placeholder="http://user:password@proxy-host:port"
+              value={form.youtube_proxy_url ?? ""}
+              onChange={(e) => setForm({ ...form, youtube_proxy_url: e.target.value || null })}
+            />
+            <p className="text-xs text-muted-foreground">Used for both HTTP and HTTPS transcript requests.</p>
+          </div>
+        )}
       </CardContent>
       <CardFooter>
         <Button onClick={() => mutation.mutate(form)} disabled={mutation.isPending}>

@@ -48,8 +48,12 @@ export default function RecordPage() {
       toast.error("No audio/video was captured.");
       return;
     }
-    const label = title.trim() || `Recording ${new Date().toLocaleString()}`;
-    submitRecording.mutate({ blob, name: `${label}.webm` });
+    const label = title.trim() || `Recording ${new Date().toISOString().replace(/[:.]/g, "-")}`;
+    // The backend also sanitizes this, but keep it filesystem-safe here too
+    // (no "/" or other path-meaningful characters) since it's used as a
+    // display name and shows up as-is in job status cards.
+    const safeLabel = label.replace(/[\\/:*?"<>|]/g, "-");
+    submitRecording.mutate({ blob, name: `${safeLabel}.webm` });
     setTitle("");
   }
 

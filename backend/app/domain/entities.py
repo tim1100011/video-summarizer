@@ -102,3 +102,10 @@ class AppSettings:
     obsidian_vault_subpath: str = "Sources/YouTube"
     obsidian_auto_export: bool = False
     auth_password_hash: str | None = None
+    # YouTube transcript fetches are prone to IP/TLS-fingerprint-based blocking,
+    # especially from containerized environments. Routing through a proxy is
+    # youtube-transcript-api's own recommended mitigation.
+    youtube_proxy_type: str = "none"  # "none" | "generic" | "webshare"
+    youtube_proxy_url: str | None = None  # generic: one URL used for both http/https
+    webshare_proxy_username: str | None = None
+    webshare_proxy_password: str | None = None

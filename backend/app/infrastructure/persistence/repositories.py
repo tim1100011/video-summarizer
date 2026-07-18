@@ -252,6 +252,10 @@ class SqlAlchemySettingsRepository:
             obsidian_vault_subpath=m.obsidian_vault_subpath,
             obsidian_auto_export=m.obsidian_auto_export,
             auth_password_hash=m.auth_password_hash,
+            youtube_proxy_type=m.youtube_proxy_type,
+            youtube_proxy_url=m.youtube_proxy_url,
+            webshare_proxy_username=m.webshare_proxy_username,
+            webshare_proxy_password=m.webshare_proxy_password,
         )
 
     def update(self, settings: AppSettings) -> AppSettings:
@@ -269,5 +273,9 @@ class SqlAlchemySettingsRepository:
         m.obsidian_auto_export = settings.obsidian_auto_export
         if settings.auth_password_hash is not None:
             m.auth_password_hash = settings.auth_password_hash
+        m.youtube_proxy_type = settings.youtube_proxy_type
+        m.youtube_proxy_url = settings.youtube_proxy_url
+        m.webshare_proxy_username = settings.webshare_proxy_username
+        m.webshare_proxy_password = settings.webshare_proxy_password
         self.session.flush()
         return self.get()

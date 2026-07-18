@@ -93,6 +93,36 @@ describe("RecordPage", () => {
     expect(await screen.findByText("running")).toBeInTheDocument();
   });
 
+  it("generates a filesystem-safe default filename (regression: browser toLocaleString() embeds '/' and ':')", async () => {
+    hookState.state = "recording";
+    mockStop.mockResolvedValue(new Blob(["data"], { type: "video/webm" }));
+    vi.mocked(api.submitFile).mockResolvedValue({
+      id: "job-rec-2",
+      type: "recording_summary",
+      status: "queued",
+      progress: 0,
+      message: null,
+      error_message: null,
+    });
+    vi.mocked(api.getJob).mockResolvedValue({
+      id: "job-rec-2",
+      type: "recording_summary",
+      status: "queued",
+      progress: 0,
+      message: null,
+      error_message: null,
+    });
+
+    const user = userEvent.setup();
+    renderWithQueryClient(<RecordPage />);
+
+    await user.click(screen.getByRole("button", { name: /stop.*summarize/i }));
+
+    await waitFor(() => expect(api.submitFile).toHaveBeenCalled());
+    const name = vi.mocked(api.submitFile).mock.calls[0][2];
+    expect(name).not.toMatch(/[\\/:*?"<>|]/);
+  });
+
   it("shows an error message when recording isn't supported", () => {
     hookState.state = "error";
     hookState.error = "Screen recording isn't supported in this browser.";

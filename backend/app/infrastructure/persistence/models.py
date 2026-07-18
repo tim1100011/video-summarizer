@@ -95,3 +95,7 @@ class AppSettingsModel(Base):
     obsidian_vault_subpath: Mapped[str] = mapped_column(String(300), default="Sources/YouTube")
     obsidian_auto_export: Mapped[bool] = mapped_column(Boolean, default=False)
     auth_password_hash: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    youtube_proxy_type: Mapped[str] = mapped_column(String(20), default="none")
+    youtube_proxy_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    webshare_proxy_username: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    webshare_proxy_password: Mapped[str | None] = mapped_column(String(300), nullable=True)

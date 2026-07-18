@@ -10,6 +10,10 @@ export interface AppSettings {
   chunk_overlap: number;
   obsidian_vault_subpath: string;
   obsidian_auto_export: boolean;
+  youtube_proxy_type: "none" | "generic" | "webshare";
+  youtube_proxy_url: string | null;
+  webshare_proxy_username: string | null;
+  webshare_proxy_password: string | null;
 }
 
 export interface Prompt {

@@ -65,3 +65,20 @@ def test_settings_repository_get_creates_default_row(db_session):
     db_session.flush()
 
     assert repo.get().llm_model_name == "custom-model"
+
+
+def test_settings_repository_persists_youtube_proxy_fields(db_session):
+    repo = SqlAlchemySettingsRepository(db_session)
+    settings = repo.get()
+    assert settings.youtube_proxy_type == "none"
+
+    settings.youtube_proxy_type = "webshare"
+    settings.webshare_proxy_username = "wsuser"
+    settings.webshare_proxy_password = "wspass"
+    repo.update(settings)
+    db_session.flush()
+
+    refetched = repo.get()
+    assert refetched.youtube_proxy_type == "webshare"
+    assert refetched.webshare_proxy_username == "wsuser"
+    assert refetched.webshare_proxy_password == "wspass"

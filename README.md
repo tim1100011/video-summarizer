@@ -230,9 +230,34 @@ Environment variables (see [`.env.example`](.env.example) and
 | `SESSION_COOKIE_NAME` (frontend) | `vs_session` | Must match the backend's `session_cookie_name` — `proxy.ts` checks for this cookie to redirect unauthenticated users to `/login`. |
 
 LLM connection (base URL, API key, model name, temperature, max tokens), transcript
-chunking, preferred caption languages, and the summarization prompts are **not** env
-vars — they're stored in the database and managed via `/api/settings` and `/api/prompts`
-so they can be changed at runtime without a redeploy.
+chunking, preferred caption languages, the YouTube proxy configuration (see below), and
+the summarization prompts are **not** env vars — they're stored in the database and
+managed via `/api/settings` and `/api/prompts` so they can be changed at runtime without
+a redeploy.
+
+### YouTube blocking requests from a containerized deployment
+
+If YouTube summarization fails with an error like *"YouTube is blocking requests from
+your IP"* when run through Docker, but the same video works fine via `main.py` run
+directly on the host, this is **not** an IP-reputation problem — the container and host
+share the same public IP. It's a network-stack-level difference (most likely a TLS
+fingerprint difference between the container's Debian/OpenSSL build and the host's)
+that gets flagged by YouTube's undocumented transcript API independently of the IP
+itself. `network_mode: host` (which would sidestep this) isn't available on Docker
+Desktop for Windows/Mac.
+
+The fix is **Settings → YouTube Proxy** in the UI (or `youtube_proxy_type` etc. via
+`/api/settings`): route transcript requests through a proxy, which uses a different
+network path/TLS stack entirely.
+
+- **Webshare** (recommended) — `youtube-transcript-api`'s own first-class integration:
+  automatic IP rotation and retry-on-block from a residential proxy pool. Needs a
+  Webshare account (username/password from their dashboard).
+- **Generic** — any HTTP/HTTPS proxy URL (`http://user:pass@host:port`), used for both
+  protocols.
+
+Leave it set to "None" if you're not seeing this error — most local/self-hosted setups
+never hit it.
 
 ---
 

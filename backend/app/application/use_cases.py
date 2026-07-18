@@ -116,7 +116,7 @@ def run_youtube_summary_job(deps: Dependencies, job_id: uuid.UUID) -> None:
             raise RuntimeError("YouTube source is missing a video id")
 
         settings = deps.settings.get()
-        transcript_text = deps.youtube_fetcher.fetch(source.external_id, settings.preferred_languages)
+        transcript_text = deps.youtube_fetcher.fetch(source.external_id, settings.preferred_languages, settings)
         if not transcript_text:
             raise RuntimeError("Transcript was empty")
 

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import uuid
 from datetime import datetime
+from typing import Literal
 
 from pydantic import BaseModel, Field
 
@@ -22,6 +23,10 @@ class SettingsSchema(BaseModel):
     chunk_overlap: int
     obsidian_vault_subpath: str
     obsidian_auto_export: bool
+    youtube_proxy_type: Literal["none", "generic", "webshare"] = "none"
+    youtube_proxy_url: str | None = None
+    webshare_proxy_username: str | None = None
+    webshare_proxy_password: str | None = None
 
 
 class PromptSchema(BaseModel):

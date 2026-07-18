@@ -59,7 +59,7 @@ class LLMClient(Protocol):
 class TranscriptFetcher(Protocol):
     """Fetches captions for a YouTube video id."""
 
-    def fetch(self, video_id: str, languages: list[str]) -> str: ...
+    def fetch(self, video_id: str, languages: list[str], settings: AppSettings) -> str: ...
 
 
 class AudioTranscriber(Protocol):

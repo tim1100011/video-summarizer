@@ -62,7 +62,18 @@ async def submit_recording(
 
 async def _submit_file(file: UploadFile, deps: Dependencies, queue, job_factory, func_path: str) -> JobSchema:
     file_store = LocalFileStore()
-    raw_filename = f"{uuid.uuid4()}-{file.filename}"
+    original_name = file.filename or "upload"
+
+    # The client-provided filename is never trusted for path construction —
+    # it can contain "/" (e.g. a browser's default recording name embeds a
+    # locale-formatted date/time like "7/18/2026, 6:58:37 PM") or ".." path
+    # traversal segments. Only a sanitized extension is kept; the on-disk
+    # name is a fresh UUID.
+    raw_ext = os.path.splitext(original_name)[1]
+    safe_ext = "." + "".join(ch for ch in raw_ext[1:] if ch.isalnum())[:10] if raw_ext.startswith(".") else ""
+    if safe_ext == ".":
+        safe_ext = ""
+    raw_filename = f"{uuid.uuid4()}{safe_ext}"
     raw_path = file_store.upload_path(raw_filename)
     with open(raw_path, "wb") as f:
         f.write(await file.read())
@@ -70,8 +81,8 @@ async def _submit_file(file: UploadFile, deps: Dependencies, queue, job_factory,
     audio_path = raw_path + ".wav"
     extract_audio(raw_path, audio_path)
 
-    title = os.path.splitext(file.filename or "upload")[0]
-    job = job_factory(deps, title, file.filename or raw_filename)
+    title = os.path.splitext(os.path.basename(original_name))[0]
+    job = job_factory(deps, title, original_name)
     queue.enqueue(func_path, str(job.id), audio_path, job_id=str(job.id))
     return JobSchema(id=job.id, type=job.type.value, status=job.status.value, progress=job.progress)
 
